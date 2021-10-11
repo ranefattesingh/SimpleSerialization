@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net45</TargetFramework>
+    <AssemblyName>SimpleDataSerialization</AssemblyName>
+    <RootNamespace>SimpleDataSerialization</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <!-- Attributes come from Properties/AssemblyInfo.cs, as in the original project -->
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <NuspecFile>SimpleDataSerialization.nuspec</NuspecFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Xml" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Lets net45 build with the dotnet SDK on Linux/macOS -->
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>
