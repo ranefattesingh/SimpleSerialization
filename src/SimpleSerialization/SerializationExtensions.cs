@@ -31,7 +31,8 @@ namespace SimpleDataSerialization
             foreach (XmlElement element in xmlElements)
             {
                 if (element.ElementType == ElementType.Document
-                    && !string.IsNullOrWhiteSpace(element.Value))
+                    && !string.IsNullOrWhiteSpace(element.Value)
+                    && element.Name.Equals("xml"))
                 {
                     stringBuilder.Append("<?xml ");
                     stringBuilder.Append(element.Value);
