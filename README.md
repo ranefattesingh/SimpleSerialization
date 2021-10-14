@@ -37,6 +37,7 @@ dotnet pack  -c Release src/SimpleSerialization/SimpleSerialization.csproj
 
 ## Release notes
 
+- 1.0.4 — Added space between two xml elements and improved xml formatting
 - 1.0.3 — Added space between two xml elements
 - 1.0.2 — Fixed xml spacing issue.
 - 1.0.1 — Fixed xml header when not passed.

@@ -2,14 +2,14 @@
 <package xmlns="http://schemas.microsoft.com/packaging/2011/08/nuspec.xsd">
   <metadata>
     <id>SimpleDataSerialization</id>
-    <version>1.0.3</version>
+    <version>1.0.4</version>
     <title>SimpleDataSerialization</title>
     <authors>AshJit</authors>
     <license type="expression">MIT</license>
     <licenseUrl>https://licenses.nuget.org/MIT</licenseUrl>
     <projectUrl>https://github.com/ranefattesingh/SimpleSerialization/tree/main/src/SimpleSerialization</projectUrl>
     <description>This package converts traditional System.Xml xml into List allowing developers to easily modify and update xml as per their needs</description>
-    <releaseNotes>Added space between two xml elements</releaseNotes>
+    <releaseNotes>Added space between two xml elements and improved xml formatting</releaseNotes>
     <copyright>© 2021 AshJit India, Inc. All rights reserved.</copyright>
     <tags>XML XmlToList XmlConverter XmlParser</tags>
     <dependencies />

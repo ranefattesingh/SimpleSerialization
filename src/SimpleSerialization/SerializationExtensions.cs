@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Text;
 using System.Xml;
@@ -21,9 +20,9 @@ namespace SimpleDataSerialization
         }
 
         /// <summary>
-        /// Rebuilds an XmlDocument from a list produced by <see cref="ToList"/>.
+        /// Rebuilds an xml string from a list produced by <see cref="ToList"/>.
         /// </summary>
-        public static XmlDocument ToXmlDocument(this List<XmlElement> xmlElements)
+        public static string ToXmlString(this List<XmlElement> xmlElements)
         {
             Stack<XmlElement> stack = new Stack<XmlElement>();
             StringBuilder stringBuilder = new StringBuilder();
@@ -65,25 +64,22 @@ namespace SimpleDataSerialization
                 }
             }
 
-            XmlDocument xmlDocument = new XmlDocument();
-            xmlDocument.LoadXml(stringBuilder.ToString());
-            return xmlDocument;
+            string xml = stringBuilder.ToString().Replace("><", "> <");
+
+            // Throws XmlException if the rebuilt xml is not well formed.
+            new XmlDocument().LoadXml(xml);
+
+            return xml;
         }
 
         /// <summary>
-        /// Rebuilds an xml string from a list produced by <see cref="ToList"/>.
+        /// Rebuilds an XmlDocument from a list produced by <see cref="ToList"/>.
         /// </summary>
-        public static string ToXmlString(this List<XmlElement> elements)
+        public static XmlDocument ToXmlDocument(this List<XmlElement> elements)
         {
-            XmlDocument xmlDocument = elements.ToXmlDocument();
-
-            using (StringWriter stringWriter = new StringWriter())
-            using (XmlWriter xmlWriter = XmlWriter.Create(stringWriter))
-            {
-                xmlDocument.WriteTo(xmlWriter);
-                xmlWriter.Flush();
-                return stringWriter.GetStringBuilder().ToString();
-            }
+            XmlDocument xmlDocument = new XmlDocument();
+            xmlDocument.LoadXml(elements.ToXmlString());
+            return xmlDocument;
         }
 
         private static XmlElement ProcessNode(XmlNode node)
@@ -161,7 +157,7 @@ namespace SimpleDataSerialization
                 }
             }
 
-            stringBuilder.Append(isEmpty ? "/>" : ">");
+            stringBuilder.Append(isEmpty ? " />" : ">");
             return stringBuilder.ToString();
         }
     }
