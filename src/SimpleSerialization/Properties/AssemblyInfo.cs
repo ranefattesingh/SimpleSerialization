@@ -14,6 +14,8 @@ using System.Runtime.InteropServices;
 [assembly: ComVisible(false)]
 [assembly: Guid("cfad8a91-fe23-4a9b-9b5a-4682396cdf10")]
 
+// Must stay 1.0.0.0 for every 1.x release, so .NET Framework consumers need no
+// binding redirects. AssemblyFileVersion and AssemblyInformationalVersion are
+// generated from <Version> in the csproj.
 [assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
 [assembly: NeutralResourcesLanguage("")]

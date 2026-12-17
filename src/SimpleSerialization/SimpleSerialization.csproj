@@ -1,22 +1,89 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net45</TargetFramework>
+    <!--
+      net45:           the same target as every published 1.0.x package (.NET Framework users).
+      netstandard2.0:  native asset for .NET Core / .NET 5+ (no NU1701 compatibility warning).
+    -->
+    <TargetFrameworks>net45;netstandard2.0</TargetFrameworks>
     <AssemblyName>SimpleDataSerialization</AssemblyName>
     <RootNamespace>SimpleDataSerialization</RootNamespace>
     <LangVersion>latest</LangVersion>
-    <!-- Attributes come from Properties/AssemblyInfo.cs, as in the original project -->
-    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
-    <NuspecFile>SimpleDataSerialization.nuspec</NuspecFile>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <Deterministic>true</Deterministic>
   </PropertyGroup>
 
-  <ItemGroup>
+  <!-- Version: the only place to change for a release (publish.yml checks the tag against it). -->
+  <PropertyGroup>
+    <Version>1.1.0</Version>
+    <PackageReleaseNotes>Fixes: a list can be written more than once; very deep documents no longer crash ToList; less memory in ToList; ToXmlDocument parses once. New, opt-in: options for escaping, formatting, comments/CDATA and mixed text; editing helpers (AppendChild, InsertSibling, RemoveSubtree, SetAttribute, Clone); XmlNode, XDocument and string input; WriteTo; netstandard2.0 target; XML docs and symbols. Existing calls behave as in 1.0.4. See CHANGELOG.md.</PackageReleaseNotes>
+  </PropertyGroup>
+
+  <!--
+    Assembly attributes: the 1.0.x ones stay in Properties/AssemblyInfo.cs, including
+    AssemblyVersion 1.0.0.0, which must not change in 1.x (no binding redirects needed).
+    Only the file and informational versions are generated from <Version>.
+  -->
+  <PropertyGroup>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <GenerateAssemblyTitleAttribute>false</GenerateAssemblyTitleAttribute>
+    <GenerateAssemblyDescriptionAttribute>false</GenerateAssemblyDescriptionAttribute>
+    <GenerateAssemblyConfigurationAttribute>false</GenerateAssemblyConfigurationAttribute>
+    <GenerateAssemblyCompanyAttribute>false</GenerateAssemblyCompanyAttribute>
+    <GenerateAssemblyProductAttribute>false</GenerateAssemblyProductAttribute>
+    <GenerateAssemblyCopyrightAttribute>false</GenerateAssemblyCopyrightAttribute>
+    <GenerateAssemblyVersionAttribute>false</GenerateAssemblyVersionAttribute>
+    <GenerateNeutralResourcesLanguageAttribute>false</GenerateNeutralResourcesLanguageAttribute>
+    <GenerateAssemblyFileVersionAttribute>true</GenerateAssemblyFileVersionAttribute>
+    <GenerateAssemblyInformationalVersionAttribute>true</GenerateAssemblyInformationalVersionAttribute>
+  </PropertyGroup>
+
+  <!-- Package metadata, as published in the 1.0.x nuspec. -->
+  <PropertyGroup>
+    <PackageId>SimpleDataSerialization</PackageId>
+    <Title>SimpleDataSerialization</Title>
+    <Authors>AshJit</Authors>
+    <Description>This package converts traditional System.Xml xml into List allowing developers to easily modify and update xml as per their needs</Description>
+    <Copyright>© 2021 AshJit India, Inc. All rights reserved.</Copyright>
+    <PackageTags>XML XmlToList XmlConverter XmlParser</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/ranefattesingh/SimpleSerialization/tree/main/src/SimpleSerialization</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/ranefattesingh/SimpleSerialization</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <!-- Symbols and Source Link (built into the .NET 8+ SDK for GitHub). -->
+  <PropertyGroup>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+
+  <!--
+    Package validation: `dotnet pack` fails if the public API is not compatible with the
+    published 1.0.4 package. Needs nuget.org to download the baseline.
+    Turn off for an offline pack with -p:EnablePackageValidation=false.
+  -->
+  <PropertyGroup>
+    <EnablePackageValidation>true</EnablePackageValidation>
+    <PackageValidationBaselineVersion>1.0.4</PackageValidationBaselineVersion>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net45'">
     <Reference Include="System.Xml" />
+    <Reference Include="System.Xml.Linq" />
   </ItemGroup>
 
   <ItemGroup>
     <!-- Lets net45 build with the dotnet SDK on Linux/macOS -->
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="PACKAGE.md" Pack="true" PackagePath="README.md" />
   </ItemGroup>
 
 </Project>

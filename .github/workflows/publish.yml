@@ -1,0 +1,96 @@
+# Publishes SimpleDataSerialization to nuget.org when a version tag is pushed.
+#
+#   1. Bump <Version> and <PackageReleaseNotes> in src/SimpleSerialization/SimpleSerialization.csproj
+#   2. Commit, then tag the commit:   git tag v1.1.0 && git push origin v1.1.0
+#
+# Needs the repository secret NUGET_API_KEY (nuget.org API key with "Push" scope
+# for the SimpleDataSerialization package). See docs/releasing.md.
+name: Publish to NuGet
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write # create the GitHub release
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  PROJECT: src/SimpleSerialization/SimpleSerialization.csproj
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    # Optional: add required reviewers to this environment in
+    # Settings > Environments to approve each release before it is pushed.
+    environment: nuget
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Check tag matches csproj version
+        id: version
+        shell: pwsh
+        run: |
+          $tag = '${{ github.ref_name }}'.TrimStart('v')
+          [xml]$csproj = Get-Content $env:PROJECT
+          $version = ($csproj.Project.PropertyGroup | Where-Object { $_.Version } | Select-Object -First 1).Version
+          if ($tag -ne $version) {
+            Write-Error "Tag v$tag does not match csproj version $version. Update <Version> in the csproj or re-tag."
+            exit 1
+          }
+          # The package stays on major version 1 (no breaking changes).
+          # Remove this check deliberately if a 2.x line is ever started.
+          if (-not $version.StartsWith('1.')) {
+            Write-Error "Only 1.x versions may be published (got $version)."
+            exit 1
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          $notes = ($csproj.Project.PropertyGroup | Where-Object { $_.PackageReleaseNotes } | Select-Object -First 1).PackageReleaseNotes
+          $notes | Out-File -Encoding utf8 release-notes.txt
+
+      - name: Restore
+        run: dotnet restore ${{ env.PROJECT }}
+
+      - name: Build
+        run: dotnet build ${{ env.PROJECT }} -c Release --no-restore
+
+      - name: Test
+        run: dotnet test SimpleSerialization.sln -c Release
+
+      - name: Pack
+        run: dotnet pack ${{ env.PROJECT }} -c Release --no-build -o artifacts
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nupkg-${{ steps.version.outputs.version }}
+          path: |
+            artifacts/*.nupkg
+            artifacts/*.snupkg
+
+      # Pushes the .snupkg symbols next to each .nupkg automatically.
+      - name: Push to nuget.org
+        shell: pwsh
+        run: |
+          dotnet nuget push "artifacts/*.nupkg" `
+            --api-key "${{ secrets.NUGET_API_KEY }}" `
+            --source https://api.nuget.org/v3/index.json `
+            --skip-duplicate
+
+      - name: Create GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create '${{ github.ref_name }}' (Get-ChildItem artifacts/*.nupkg, artifacts/*.snupkg).FullName `
+            --title 'v${{ steps.version.outputs.version }}' `
+            --notes-file release-notes.txt

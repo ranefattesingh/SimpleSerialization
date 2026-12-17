@@ -49,3 +49,10 @@ release notes actually shipped in 1.0.4.
 ## Not recoverable
 - The original commits between releases, tests, sample projects, CI files, and any
   code that was never shipped in a package.
+
+## Changes after the recovery (1.1.0, not yet released)
+- The package metadata moved from `SimpleDataSerialization.nuspec` into the csproj, so
+  the nuspec file was removed. Its values are unchanged, apart from the version and
+  release notes; the old file is still in the history at tag `v1.0.4`.
+- `AssemblyFileVersion` is now generated from the package version. `AssemblyVersion`
+  stays `1.0.0.0`.
