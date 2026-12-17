@@ -78,13 +78,20 @@ jobs:
             artifacts/*.snupkg
 
       # Pushes the .snupkg symbols next to each .nupkg automatically.
+      # Full paths from Get-ChildItem: on Windows, `dotnet nuget push "artifacts/*.nupkg"`
+      # fails with "File does not exist" because the forward-slash wildcard is not expanded.
       - name: Push to nuget.org
         shell: pwsh
         run: |
-          dotnet nuget push "artifacts/*.nupkg" `
-            --api-key "${{ secrets.NUGET_API_KEY }}" `
-            --source https://api.nuget.org/v3/index.json `
-            --skip-duplicate
+          $packages = Get-ChildItem artifacts/*.nupkg
+          if (-not $packages) { Write-Error "No .nupkg found in artifacts/"; exit 1 }
+          foreach ($pkg in $packages) {
+            dotnet nuget push $pkg.FullName `
+              --api-key "${{ secrets.NUGET_API_KEY }}" `
+              --source https://api.nuget.org/v3/index.json `
+              --skip-duplicate
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
 
       - name: Create GitHub release
         shell: pwsh
