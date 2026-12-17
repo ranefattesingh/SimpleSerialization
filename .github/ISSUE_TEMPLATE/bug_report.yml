@@ -1,0 +1,44 @@
+name: Bug report
+description: Something does not work as documented.
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Package version
+      placeholder: "1.1.0"
+    validations:
+      required: true
+  - type: input
+    id: runtime
+    attributes:
+      label: .NET version
+      placeholder: ".NET Framework 4.8 / .NET 8"
+    validations:
+      required: true
+  - type: textarea
+    id: xml
+    attributes:
+      label: Xml input
+      description: The smallest xml that shows the problem.
+      render: xml
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: Code
+      description: The calls you made, including any options.
+      render: csharp
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual result
+      description: Include the full exception message if one is thrown.
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: Please check [known issues](https://github.com/ranefattesingh/SimpleSerialization/blob/main/docs/known-issues.md) first. Several 1.0.4 quirks have an option in 1.1.

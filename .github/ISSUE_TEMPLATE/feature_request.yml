@@ -1,0 +1,23 @@
+name: Feature request
+description: Suggest an addition.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to do?
+      description: The task, with a short xml example if it helps.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed API or behaviour
+      render: csharp
+  - type: checkboxes
+    id: compatibility
+    attributes:
+      label: Compatibility
+      description: 1.x releases must not break existing code ([rules](https://github.com/ranefattesingh/SimpleSerialization/blob/main/docs/roadmap.md#compatibility-rules)).
+      options:
+        - label: This can be added without changing what existing calls return (otherwise it is a 2.0 candidate).
