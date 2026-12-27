@@ -68,7 +68,7 @@ Any .NET SDK 8 or later builds both targets, on Windows, Linux or macOS, through
 
 ## Release notes
 
-- 2.0.0 (unreleased) — New `XmlEntry` with parent references; escaping and lossless reading by
+- 2.0.0 — New `XmlEntry` with parent references; escaping and lossless reading by
   default; needs .NET Framework 4.6.2+. See [Migrating to 2.0](docs/migrating-to-2.0.md).
 - 1.1.0 — Fixes for writing a list twice and for deep documents; opt-in
   options, editing helpers, `netstandard2.0`. See [CHANGELOG.md](CHANGELOG.md).
