@@ -4,7 +4,7 @@ All notable changes to the `SimpleDataSerialization` NuGet package. The format f
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/): only a new major version has breaking changes.
 
-## [2.0.0] — Unreleased
+## [2.0.0] — 2026-12-27
 
 Breaking changes: see [Migrating to 2.0](docs/migrating-to-2.0.md).
 
@@ -54,7 +54,7 @@ Breaking changes: see [Migrating to 2.0](docs/migrating-to-2.0.md).
 - The `net45` target. The oldest supported .NET Framework is 4.6.2.
 - `NoOfChildren`, `ElementType.Useless` and `XmlStringOptions.WriteValueOfEmptyElements`.
 
-## [1.1.0] — Unreleased
+## [1.1.0] — 2026-12-17
 
 Existing calls compile and behave as in 1.0.4. The only results that change are for
 inputs that used to throw or crash. All new behaviour is opt-in.
@@ -123,7 +123,7 @@ inputs that used to throw or crash. All new behaviour is opt-in.
 
 - Initial release.
 
-[2.0.0]: https://github.com/ranefattesingh/SimpleSerialization/compare/v1.1.0...HEAD
+[2.0.0]: https://github.com/ranefattesingh/SimpleSerialization/compare/v1.1.0...v2.0.0
 [1.1.0]: https://github.com/ranefattesingh/SimpleSerialization/compare/v1.0.4...v1.1.0
 [1.0.4]: https://github.com/ranefattesingh/SimpleSerialization/compare/v1.0.3...v1.0.4
 [1.0.3]: https://github.com/ranefattesingh/SimpleSerialization/compare/v1.0.2...v1.0.3
