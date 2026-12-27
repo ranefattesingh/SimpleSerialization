@@ -2,15 +2,13 @@
 
   <PropertyGroup>
     <!--
-      net48:   runs the net45 library on .NET Framework, as most existing consumers do.
-      net10.0: runs it on modern .NET, through the .NET Framework compatibility shim.
+      net48:   runs the net462 library on .NET Framework, as most existing consumers do.
+      net10.0: runs the netstandard2.0 library on modern .NET.
     -->
     <TargetFrameworks>net48;net10.0</TargetFrameworks>
     <LangVersion>latest</LangVersion>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
-    <!-- NU1702: referencing a .NET Framework project from net10.0 is intended here. -->
-    <NoWarn>$(NoWarn);NU1702</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

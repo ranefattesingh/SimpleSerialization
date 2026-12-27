@@ -1,9 +1,9 @@
 # SimpleDataSerialization
 
-Converts a `System.Xml.XmlDocument` into a flat `List<XmlElement>` that is easy to
+Converts a `System.Xml.XmlDocument` into a flat `List<XmlEntry>` that is easy to
 read and modify, and turns that list back into xml.
 
-NuGet: `SimpleDataSerialization` · Targets: .NET Framework 4.5+, .NET Standard 2.0 (.NET Core, .NET 5+) · License: [MIT](LICENSE)
+NuGet: `SimpleDataSerialization` · Targets: .NET Framework 4.6.2+, .NET Standard 2.0 (.NET Core, .NET 5+) · License: [MIT](LICENSE)
 
 ## Install
 
@@ -20,63 +20,40 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Xml;
 using SimpleDataSerialization;
-using XmlElement = SimpleDataSerialization.Models.XmlElement;
 
 var doc = new XmlDocument();
-doc.LoadXml("<?xml version=\"1.0\"?><books><book id=\"1\"><title>Dune</title></book></books>");
+doc.LoadXml("<books><book id=\"1\"><title>Dune</title></book></books>");
 
-List<XmlElement> elements = doc.ToList();
+List<XmlEntry> list = doc.ToList();
 
-elements.First(e => e.Name == "title").Value = "Dune Messiah";
-elements.First(e => e.Name == "book").Attributes["id"] = "2";
+XmlEntry book = list.First(e => e.Name == "book");
+book.Attributes["id"] = "2";
+list.First(e => e.Name == "title").Value = "Dune & Messiah";
+list.Add(new XmlEntry("year", "1969") { Parent = book });
 
-string xml = elements.ToXmlString();
-// <?xml version="1.0"?> <books> <book id="2"> <title>Dune Messiah</title> </book> </books>
+string xml = list.ToXmlString();
+// <books><book id="2"><title>Dune &amp; Messiah</title><year>1969</year></book></books>
 ```
 
-Each `XmlElement` has `Name`, `Value`, `Attributes` (name → value, `null` when the
-element has none) and `Parent` (the parent element's name). Elements are listed in
-document order.
+Each `XmlEntry` has a `Kind`, `Name`, `Value`, `Attributes` and `Parent` (the parent entry).
+Entries are in document order. Add, remove and filter them with the normal `List<T>` and LINQ
+methods.
 
-```csharp
-XmlDocument updated = doc.ToList().ToXmlDocument();
-```
-
-### New in 1.1 (opt-in)
-
-```csharp
-// Escape &, < and " in values, and choose the layout
-string safe = elements.ToXmlString(new XmlStringOptions
-{
-    EscapeValues = true,
-    Formatting = XmlOutputFormatting.Indented,
-});
-
-// Keep comments, CDATA and text around child elements
-var all = doc.ToList(new XmlListOptions { IncludeNonElementNodes = true, IncludeMixedText = true });
-
-// Add and remove elements without breaking the structure
-int book = elements.AppendChild(1, new XmlElement("book").SetAttribute("id", "3"));
-elements.AppendChild(book, new XmlElement("title", "Emma"));
-elements.RemoveSubtree(2);
-```
-
-Existing code keeps working exactly as with 1.0.4: the new behaviour is only used
-when you ask for it. A list can now be written more than once (1.0.4 threw on the
-second call), and very deep documents no longer crash `ToList`. See the
-[change log](CHANGELOG.md).
+Upgrading from 1.x? Version 2.0 has breaking changes: see
+[Migrating to 2.0](docs/migrating-to-2.0.md).
 
 ## Documentation
 
 | Document | Contents |
 |---|---|
 | [User guide](docs/guide.md) | How the list is built, what you can edit, how xml is written back, recipes |
+| [Migrating to 2.0](docs/migrating-to-2.0.md) | What to change when upgrading from 1.x |
 | [API reference](docs/api-reference.md) | Every public type, method and property |
-| [Known issues](docs/known-issues.md) | 1.0.4 limits, and the 1.1 fix or option for each |
+| [Known issues](docs/known-issues.md) | Limits of 2.0 |
 | [Change log](CHANGELOG.md) | What changed in each version |
-| [Roadmap](docs/roadmap.md) | Compatibility rules for 1.x, ideas, candidates for 2.0 |
+| [Roadmap](docs/roadmap.md) | Compatibility rules for 2.x, ideas |
 | [Releasing](docs/releasing.md) | Building, packing and publishing to NuGet with GitHub Actions |
-| [Contributing](CONTRIBUTING.md) | How to propose changes without breaking 1.x |
+| [Contributing](CONTRIBUTING.md) | How to propose changes without breaking 2.x |
 
 ## Build
 
@@ -91,7 +68,9 @@ Any .NET SDK 8 or later builds both targets, on Windows, Linux or macOS, through
 
 ## Release notes
 
-- 1.1.0 (unreleased) — Fixes for writing a list twice and for deep documents; opt-in
+- 2.0.0 (unreleased) — New `XmlEntry` with parent references; escaping and lossless reading by
+  default; needs .NET Framework 4.6.2+. See [Migrating to 2.0](docs/migrating-to-2.0.md).
+- 1.1.0 — Fixes for writing a list twice and for deep documents; opt-in
   options, editing helpers, `netstandard2.0`. See [CHANGELOG.md](CHANGELOG.md).
 - 1.0.4 — Added space between two xml elements and improved xml formatting
 - 1.0.3 — Added space between two xml elements

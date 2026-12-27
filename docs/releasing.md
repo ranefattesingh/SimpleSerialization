@@ -2,7 +2,7 @@
 
 ## Local build
 
-Requires any recent .NET SDK (8 or later). The `net45` target builds on Windows,
+Requires any recent .NET SDK (8 or later). The `net462` target builds on Windows,
 Linux and macOS through the `Microsoft.NETFramework.ReferenceAssemblies` package.
 
 ```bash
@@ -12,14 +12,14 @@ dotnet pack  -c Release src/SimpleSerialization/SimpleSerialization.csproj -o ar
 
 All package metadata (id, version, release notes, authors, license) is in
 `src/SimpleSerialization/SimpleSerialization.csproj`. `<Version>` there is the only
-place the version is set. The package holds `lib/net45` and `lib/netstandard2.0`, each
+place the version is set. The package holds `lib/net462` and `lib/netstandard2.0`, each
 with its XML documentation file, and `src/SimpleSerialization/PACKAGE.md` as the
 nuget.org README (its links must be absolute). A `.snupkg` symbol package is made next
 to it.
 
-`dotnet pack` also runs **package validation**: it downloads the published 1.0.4
-package from nuget.org and fails if any public API from it is missing or changed. To
-pack offline, add `-p:EnablePackageValidation=false`, but never for a release.
+`dotnet pack` also runs **package validation**: it fails if the two targets differ in
+public API. After 2.0.0 is on nuget.org, set `PackageValidationBaselineVersion` in the
+csproj to `2.0.0`, so that it also fails if a 2.x release breaks the 2.0.0 API.
 
 ## Tests
 
@@ -29,25 +29,19 @@ dotnet test SimpleSerialization.sln -c Release
 
 The xUnit project `tests/SimpleSerialization.Tests` runs every test twice: on
 **.NET Framework 4.8** (`net48`, needs Windows) and on **.NET 10** (`net10.0`).
-On .NET Framework the tests use the `net45` DLL, on .NET 10 the `netstandard2.0` DLL:
+On .NET Framework the tests use the `net462` DLL, on .NET 10 the `netstandard2.0` DLL:
 the same assets consumers get. On Linux or macOS run
 `dotnet test -f net10.0`.
 
 | File | What it checks |
 |---|---|
-| `ToListTests.cs` | Entry order, names, values, attributes, parents, entity decoding, namespaces; the document is not changed. |
-| `ToXmlStringTests.cs` | **Golden tests:** the exact 1.0.4 output text, plus `ToXmlDocument`. A failure here means existing users would get different output. |
-| `EditingTests.cs` | Every edit the user guide calls supported, the README and guide examples, lists built by hand. |
-| `RoundTripTests.cs` | Read → write → read gives an equivalent document, including 300 random documents from a fixed seed. |
-| `KnownIssuesTests.cs` | Pins each defect in [known-issues.md](known-issues.md). When a fix lands, change its test in the same commit. |
-| `PublicApiTests.cs` | Every 1.0.4 public type, member, signature, parameter name and enum value still exists, and `AssemblyVersion` is still `1.0.0.0`, and that new names do not clash with `List<T>` or LINQ. |
-| `OptionsTests.cs` | The 1.1 options, inputs and outputs. A new options object must give exactly the 1.0.4 list and text. |
-| `EditingHelpersTests.cs` | `AppendChild`, `InsertSibling`, `RemoveSubtree`, `GetChildren`, `GetSubtree`, `Clone`, `SetAttribute`. |
-| `GuideExamplesTests.cs` | Every 1.1 example in the guide and the package README, with its documented output. |
-
-When you change behaviour on purpose, update the test **and** the matching docs
-in the same change. A golden or public-API test failing for any other reason
-means the change would break users of 1.x.
+| `ReadingTests.cs` | Entries, parents, paths, options and the different inputs. |
+| `WritingTests.cs` | Exact output text, escaping, formatting, validation, streaming, deep documents. |
+| `EditingTests.cs` | Plain `List<T>` edits, moving, and the helper methods. |
+| `FeatureTests.cs` | `Load`, stream encodings, `FindByPath`, typed values, `WriteToAsync`. |
+| `AlternativesTests.cs` | XPath, the index, typed values in other formats, streaming. |
+| `RandomDocumentTests.cs` | 1,000 random documents round trip, and random edits match the same edits on an `XmlDocument`. |
+| `DocumentationTests.cs` | The examples in the guide and README, with their documented output. |
 
 ## GitHub Actions
 
@@ -73,14 +67,14 @@ means the change would break users of 1.x.
 1. Make the change, update the docs, and move the *Unreleased* notes in `CHANGELOG.md`
    under the new version. Add a line to the release notes in `README.md`.
 2. In `src/SimpleSerialization/SimpleSerialization.csproj`, set `<Version>` (for example
-   `1.1.1`) and `<PackageReleaseNotes>`. Leave `AssemblyVersion` in
-   `Properties/AssemblyInfo.cs` at `1.0.0.0`.
+   `2.0.1`) and `<PackageReleaseNotes>`. Leave `AssemblyVersion` in
+   `Properties/AssemblyInfo.cs` at `2.0.0.0`.
 3. Commit and push to `main`, and wait for CI to pass.
 4. Tag that commit and push the tag:
 
    ```bash
-   git tag v1.1.0
-   git push origin v1.1.0
+   git tag v2.0.0
+   git push origin v2.0.0
    ```
 
 5. Watch the *Publish to NuGet* run under the *Actions* tab. nuget.org takes a few
@@ -88,11 +82,10 @@ means the change would break users of 1.x.
 
 ### Safety checks in `publish.yml`
 
-- **Tag must match the csproj.** `v1.1.1` with `<Version>1.1.0</Version>` fails before
+- **Tag must match the csproj.** `v2.0.1` with `<Version>2.0.0</Version>` fails before
   anything is built.
-- **Major version 1 only.** Any version not starting with `1.` is refused, because
-  the package stays on 1.x without breaking changes. Remove that check on purpose
-  if this ever changes.
+- **Major version 2 only.** Any version not starting with `2.` is refused, to catch mistakes.
+  Release 1.x fixes from a branch made from the tag `v1.1.0`, which has the workflow for 1.x.
 - **`--skip-duplicate`.** Re-running the workflow for a version that is already on
   nuget.org does not fail. nuget.org never allows a version to be replaced, so to
   fix a bad release, publish the next patch version and unlist the bad one on nuget.org.

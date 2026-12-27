@@ -2,8 +2,57 @@
 
 All notable changes to the `SimpleDataSerialization` NuGet package. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
-[Semantic Versioning](https://semver.org/). Every 1.x release is a drop-in update:
-see the [compatibility rules](docs/roadmap.md#compatibility-rules).
+[Semantic Versioning](https://semver.org/): only a new major version has breaking changes.
+
+## [2.0.0] — Unreleased
+
+Breaking changes: see [Migrating to 2.0](docs/migrating-to-2.0.md).
+
+### Changed
+
+- `Models.XmlElement` is now `XmlEntry`, in the namespace `SimpleDataSerialization`. It no
+  longer clashes with `System.Xml.XmlElement`.
+- `Parent` is the parent entry instead of its name, and defines the structure. Entries can be
+  added, removed, moved and filtered with the normal `List<T>` and LINQ methods.
+- `ElementType` is now `Kind`, of type `XmlEntryKind`.
+- Values are escaped by default.
+- Comments, CDATA, processing instructions, the DOCTYPE and mixed text are kept by default.
+- No spaces are added between tags by default.
+- `Attributes` is never `null`.
+- `<a></a>` has the value `""` and is written back as `<a></a>`.
+- An element's `Value` is written before its children, not after.
+- `null` arguments throw `ArgumentNullException`.
+- `AppendChild`, `InsertSibling`, `RemoveSubtree`, `GetChildren` and `GetSubtree` take entries
+  instead of indexes.
+- With `IncludeNonElementNodes = false`, comments and similar nodes are left out, and CDATA is
+  read as text.
+- `WriteTo` also streams with `Validate = true`: it checks the xml in a separate pass first.
+- All writing methods accept `IEnumerable<XmlEntry>`.
+- `AssemblyVersion` is `2.0.0.0`.
+
+### Added
+
+- `XmlEntry.Declaration`, `Text`, `CData`, `Comment` and `ProcessingInstruction`.
+- Entity references are kept.
+- `Load` for files and streams.
+- `FindByPath`, `FindAllByPath`, and `SelectByXPath` for XPath 1.0.
+- `CreateIndex`, for searching a large list many times.
+- Typed values: `GetValue<T>`, `SetValue<T>`, `GetAttribute<T>` and `SetAttribute<T>`, in the xml
+  formats, the formats of a culture, or with your own function.
+- `WriteToAsync`.
+
+### Fixed
+
+- `Indented` no longer changes `\r\n` in values to `\n`.
+- `WriteTo` with a stream uses the encoding named by the xml declaration, not always UTF-8.
+- `ToXmlDocument` and `ToXDocument` keep whitespace that is part of mixed content.
+- Invalid names, and comments or processing instructions containing their own end marker,
+  throw instead of adding markup to the output.
+
+### Removed
+
+- The `net45` target. The oldest supported .NET Framework is 4.6.2.
+- `NoOfChildren`, `ElementType.Useless` and `XmlStringOptions.WriteValueOfEmptyElements`.
 
 ## [1.1.0] — Unreleased
 
@@ -15,10 +64,10 @@ inputs that used to throw or crash. All new behaviour is opt-in.
 - A list can be written with `ToXmlString` / `ToXmlDocument` any number of times,
   also from several threads at once. 1.0.4 changed hidden state on the entries, so a
   second call threw `XmlException: There are multiple root elements`
-  ([issue 1](docs/known-issues.md#1-a-list-can-be-serialized-only-once)). The first
+  ([issue 1](https://github.com/ranefattesingh/SimpleSerialization/blob/v1.1.0/docs/known-issues.md#1-a-list-can-be-serialized-only-once)). The first
   call's output is unchanged.
 - `ToList` no longer crashes the process with a stack overflow on documents nested
-  more than about 5,000 levels ([issue 9](docs/known-issues.md#9-very-deep-documents-crash-the-process)).
+  more than about 5,000 levels ([issue 9](https://github.com/ranefattesingh/SimpleSerialization/blob/v1.1.0/docs/known-issues.md#9-very-deep-documents-crash-the-process)).
 - `ToList` uses O(n) memory instead of O(n × depth).
 - `ToXmlDocument` parses the xml once instead of twice.
 
@@ -74,7 +123,8 @@ inputs that used to throw or crash. All new behaviour is opt-in.
 
 - Initial release.
 
-[1.1.0]: https://github.com/ranefattesingh/SimpleSerialization/compare/v1.0.4...HEAD
+[2.0.0]: https://github.com/ranefattesingh/SimpleSerialization/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/ranefattesingh/SimpleSerialization/compare/v1.0.4...v1.1.0
 [1.0.4]: https://github.com/ranefattesingh/SimpleSerialization/compare/v1.0.3...v1.0.4
 [1.0.3]: https://github.com/ranefattesingh/SimpleSerialization/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/ranefattesingh/SimpleSerialization/compare/v1.0.1...v1.0.2
