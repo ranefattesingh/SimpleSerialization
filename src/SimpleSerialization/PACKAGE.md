@@ -1,35 +1,34 @@
 # SimpleDataSerialization
 
-Converts a `System.Xml.XmlDocument` into a flat `List<XmlElement>` that is easy to
+Converts a `System.Xml.XmlDocument` into a flat `List<XmlEntry>` that is easy to
 read and modify, and turns that list back into xml.
 
 ```csharp
+using System.Collections.Generic;
 using System.Linq;
 using System.Xml;
 using SimpleDataSerialization;
-using XmlElement = SimpleDataSerialization.Models.XmlElement;
 
 var doc = new XmlDocument();
-doc.LoadXml("<?xml version=\"1.0\"?><books><book id=\"1\"><title>Dune</title></book></books>");
+doc.LoadXml("<books><book id=\"1\"><title>Dune</title></book></books>");
 
-List<XmlElement> elements = doc.ToList();
-elements.First(e => e.Name == "title").Value = "Dune Messiah";
-elements.First(e => e.Name == "book").Attributes["id"] = "2";
+List<XmlEntry> list = doc.ToList();
 
-string xml = elements.ToXmlString();
-// <?xml version="1.0"?> <books> <book id="2"> <title>Dune Messiah</title> </book> </books>
+XmlEntry book = list.First(e => e.Name == "book");
+book.Attributes["id"] = "2";
+list.First(e => e.Name == "title").Value = "Dune & Messiah";
+list.Add(new XmlEntry("year", "1969") { Parent = book });
+
+string xml = list.ToXmlString();
+// <books><book id="2"><title>Dune &amp; Messiah</title><year>1969</year></book></books>
 ```
 
-For values with `&`, `<` or `"`, write with escaping turned on:
+Each `XmlEntry` has a `Kind`, `Name`, `Value`, `Attributes` and `Parent` (the parent entry).
+Entries are in document order. Add, remove and filter them with the normal `List<T>` and LINQ
+methods.
 
-```csharp
-string safe = elements.ToXmlString(new XmlStringOptions { EscapeValues = true });
-```
-
-Each `XmlElement` has `Name`, `Value`, `Attributes` (name → value, `null` when the
-element has none) and `Parent` (the parent element's name), in document order.
-Add and remove elements with `AppendChild`, `InsertSibling` and `RemoveSubtree`,
-which keep the list's structure right.
+**Upgrading from 1.x?** Version 2.0 has breaking changes: see
+[Migrating to 2.0](https://github.com/ranefattesingh/SimpleSerialization/blob/main/docs/migrating-to-2.0.md).
 
 ## Documentation
 
@@ -38,5 +37,4 @@ which keep the list's structure right.
 - [Known issues](https://github.com/ranefattesingh/SimpleSerialization/blob/main/docs/known-issues.md)
 - [Change log](https://github.com/ranefattesingh/SimpleSerialization/blob/main/CHANGELOG.md)
 
-Every 1.x version is a drop-in update: existing code compiles and gives the same
-results. License: MIT.
+License: MIT.

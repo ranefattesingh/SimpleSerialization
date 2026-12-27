@@ -18,6 +18,6 @@ body:
     id: compatibility
     attributes:
       label: Compatibility
-      description: 1.x releases must not break existing code ([rules](https://github.com/ranefattesingh/SimpleSerialization/blob/main/docs/roadmap.md#compatibility-rules)).
+      description: 2.x releases must not break existing code ([rules](https://github.com/ranefattesingh/SimpleSerialization/blob/main/docs/roadmap.md#compatibility-rules-for-2x)).
       options:
         - label: This can be added without changing what existing calls return (otherwise it is a 2.0 candidate).

@@ -1,354 +1,254 @@
 # User guide
 
-This guide describes **SimpleDataSerialization 1.1**. Everything that worked in
-1.0.4 works the same way. New features are opt-in through new overloads and
-options. They are marked *(1.1)*.
+This guide describes **SimpleDataSerialization 2.0**. Coming from 1.x? See
+[Migrating to 2.0](migrating-to-2.0.md).
 
 - [Concepts](#concepts)
-- [Reading xml into a list](#reading-xml-into-a-list)
-- [Editing the list](#editing-the-list)
-- [Changing the structure](#changing-the-structure) *(1.1)*
-- [Writing the list back to xml](#writing-the-list-back-to-xml)
-- [Options](#options) *(1.1)*
-- [Building a list by hand](#building-a-list-by-hand)
+- [Reading](#reading)
+- [Finding](#finding)
+- [Editing](#editing)
+- [Typed values](#typed-values)
+- [Writing](#writing)
 - [Recipes](#recipes)
-- [Supported xml at a glance](#supported-xml-at-a-glance)
 
 ## Concepts
 
-The library turns a tree of xml nodes into a **flat list**, one entry per node, in
-document order (parent first, then its children, depth first). Each entry is a
-`SimpleDataSerialization.Models.XmlElement`:
-
-| Property | Meaning |
-|---|---|
-| `Name` | Element name, including any prefix (`p:item`). `"xml"` for the xml declaration. |
-| `Value` | The element's text, when its only child is text. Otherwise `null`. |
-| `Attributes` | `IDictionary<string, string>` of attribute name → value, or `null` if there are none. |
-| `Parent` | The **name** of the parent node. Top-level entries have `"#document"`. |
-| `NoOfChildren` | *(1.1, read-only)* How many direct child entries follow this one. |
-| `ElementType` | *(1.1, read-only)* `Empty`, `NotEmpty`, `Document` (the declaration), and with options `Comment`, `CData`, … |
-| `Depth`, `Path` | *(1.1, read-only)* Where the entry was when the list was made, e.g. `1` and `/books/book[2]`. |
-
-**The list's order and `NoOfChildren` define the tree.** `Parent` is only for
-reading: changing it does not move the element. To add or remove elements, use the
-[structure helpers](#changing-the-structure), which keep the counts right.
-
-### Name clash with `System.Xml.XmlElement`
-
-`System.Xml` also has a type named `XmlElement`. When you import both namespaces,
-add an alias:
-
-```csharp
-using System.Xml;
-using SimpleDataSerialization;
-using XmlElement = SimpleDataSerialization.Models.XmlElement;
-```
-
-## Reading xml into a list
-
-```csharp
-var doc = new XmlDocument();
-doc.Load("books.xml");          // or doc.LoadXml(string)
-List<XmlElement> list = doc.ToList();
-
-// 1.1: other sources
-List<XmlElement> fromText = SerializationExtensions.Parse(xmlText);
-List<XmlElement> fromXDoc = xdocument.ToList();              // System.Xml.Linq.XDocument
-List<XmlElement> subtree  = someSystemXmlElement.ToList();   // one element and its descendants
-```
-
-For
+The library turns xml into a **flat list** with one `XmlEntry` per node, in document
+order: each element is followed by its descendants.
 
 ```xml
-<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0"?>
 <books>
-  <book id="1" lang="en"><title>Dune</title><author>Frank Herbert</author></book>
+  <book id="1"><title>Dune</title></book>
   <book id="2" />
 </books>
 ```
 
-`ToList()` returns:
+| # | `Kind` | `Name` | `Value` | `Attributes` | `Parent` | `Depth` | `Path` |
+|---|---|---|---|---|---|---|---|
+| 0 | `Declaration` | `xml` | `version="1.0"` | | `null` | 0 | `null` |
+| 1 | `Element` | `books` | `null` | | `null` | 0 | `/books` |
+| 2 | `Element` | `book` | `null` | `id=1` | entry 1 | 1 | `/books/book[1]` |
+| 3 | `Element` | `title` | `Dune` | | entry 2 | 2 | `/books/book[1]/title` |
+| 4 | `Element` | `book` | `null` | `id=2` | entry 1 | 1 | `/books/book[2]` |
 
-| # | Name | Value | Attributes | Parent | Path |
-|---|---|---|---|---|---|
-| 0 | `xml` | `version="1.0" encoding="utf-8"` | `null` | `#document` | `null` |
-| 1 | `books` | `null` | `null` | `#document` | `/books` |
-| 2 | `book` | `null` | `id=1, lang=en` | `books` | `/books/book[1]` |
-| 3 | `title` | `Dune` | `null` | `book` | `/books/book[1]/title` |
-| 4 | `author` | `Frank Herbert` | `null` | `book` | `/books/book[1]/author` |
-| 5 | `book` | `null` | `id=2` | `books` | `/books/book[2]` |
+Two rules explain how a list becomes xml again:
 
-Points to note:
+1. **`Parent` decides where an entry goes.** It refers to the parent entry, and is `null`
+   at the top level.
+2. **The order of the list decides the order of siblings.**
 
-- The **xml declaration** becomes an entry named `xml` whose `Value` is the text
-  between `<?xml` and `?>`. It is absent if the document has no declaration.
-- **Text** is not an entry of its own. An element gets a `Value` only when it has
-  exactly one child and that child is text. Entities are decoded: `&amp;` becomes `&`.
-  Text next to child elements (mixed content) is dropped, unless you use
-  [`IncludeMixedText`](#options).
-- **Whitespace** between elements is dropped as long as `XmlDocument.PreserveWhitespace`
-  is `false` (the default). Keep it that way, or use `IncludeMixedText`. See
-  [known issues](known-issues.md#4-whitespace-nodes).
-- Comments, CDATA sections, processing instructions and `<!DOCTYPE>` become entries
-  without content (`#comment`, `#cdata-section`, …) that cannot be written back.
-  With [`IncludeNonElementNodes`](#options) they keep their content and are written back.
+An entry is written only if its parent is in the list too. So when you remove an
+element, its descendants disappear from the xml with it.
 
-## Editing the list
+## Reading
 
-You can safely:
+```csharp
+List<XmlEntry> file = SerializationExtensions.Load("books.xml"); // file or Stream
+List<XmlEntry> list = doc.ToList();                              // XmlDocument
+List<XmlEntry> part = doc.DocumentElement.ToList();              // one element and its descendants
+List<XmlEntry> linq = xdocument.ToList();                        // XDocument
+List<XmlEntry> text = SerializationExtensions.Parse(xmlText);    // string
+```
 
-- **Change `Value`** of an element that had text, or of an element that has
-  children (the text is then written after the children).
-- **Change `Name`**: the opening and closing tags both use the new name.
-- **Change, add or remove attributes**. `SetAttribute` *(1.1)* creates the
-  dictionary when the element had no attributes:
+- **Text** is the `Value` of its element, decoded (`&amp;` becomes `&`). `<a></a>` has the
+  value `""`, and `<a />` has `null`.
+- **Mixed content** gets `Text` entries: `<p>Hello <b>you</b></p>` gives `p`, `#text`
+  (`"Hello "`) and `b`.
+- **Comments, CDATA, processing instructions, the DOCTYPE and entity references** get
+  their own entries. Check `Kind` to tell them apart.
+- **Whitespace** between tags is ignored, unless the `XmlDocument` was loaded with
+  `PreserveWhitespace = true`.
+- External DTDs and entities are never fetched when the library itself parses xml.
 
-  ```csharp
-  list.First(e => e.Name == "title").SetAttribute("lang", "en");
-  ```
+If you only want the data, leave the rest out:
 
-- **Change the declaration**, for example
-  `list[0].Value = "version=\"1.0\" encoding=\"utf-16\"";`.
+```csharp
+var data = doc.ToList(new XmlListOptions
+{
+    IncludeNonElementNodes = false, // no comments etc.; CDATA is read as normal text
+    IncludeMixedText = false,       // no text next to child elements
+});
+```
 
-Watch out for:
+## Finding
 
-- **`&`, `<` or `"` in values.** By default values are written as they are,
-  without escaping, so the result is invalid xml and `ToXmlString` throws. Write
-  with `new XmlStringOptions { EscapeValues = true }`. See
-  [known issues](known-issues.md#2-special-characters-are-not-escaped).
-- **Setting `Value` on an element that was empty** (`<b/>`). It is written as `<b />`
-  and the value is dropped, unless you write with `WriteValueOfEmptyElements = true`.
-- **Plain `List<T>` methods** (`Add`, `Insert`, `Remove`, `RemoveAt`, `Sort`) do not
-  update `NoOfChildren`. Use the structure helpers below.
+Use LINQ, or a path of element names:
 
-## Changing the structure
+```csharp
+XmlEntry title = list.FindByPath("/books/book[2]/title");        // first match, or null
+List<XmlEntry> titles = list.FindAllByPath("/books/book/title"); // the titles of all books
+```
 
-*(1.1)* These extension methods on `List<XmlElement>` add and remove entries and keep
-every `NoOfChildren` right:
+`[n]` selects the n-th child with that name, from 1. Without it, all of them match. The path is compared with where elements are **now**, while
+the `Path` property tells where an element was read.
+
+For anything more, use **XPath** 1.0. The expression must select elements:
+
+```csharp
+var found = list.SelectByXPath("//book[@id='2' and price > 10]/title");
+```
+
+Prefixes declared on the root element can be used directly. For a default namespace, pass an
+`XmlNamespaceManager` that gives it a prefix.
+
+**Searching many times.** Each call above goes through the whole list, and XPath also builds a
+temporary document. For lookups in a loop, make an index once:
+
+```csharp
+XmlListIndex index = list.CreateIndex();
+foreach (string path in paths)
+    Use(index.FindByPath(path));   // also FindAllByPath, GetChildren, GetSubtree
+```
+
+The index does not notice entries that are added, removed, moved or renamed later: make a new
+one after that. Values and attributes can be changed freely. To look up by an attribute, use a
+dictionary: `list.Where(e => e.Name == "book").ToDictionary(e => e.Attributes["id"])`.
+
+## Editing
+
+Change `Name`, `Value` and `Attributes` directly. `Attributes` is never `null`, and
+`SetAttribute` can be chained:
+
+```csharp
+var list = SerializationExtensions.Parse("<books><book><title>Dune</title></book></books>");
+XmlEntry books = list[0];
+
+list.First(e => e.Name == "title").Value = "Dune & Messiah";
+list.First(e => e.Name == "book").SetAttribute("id", "1").SetAttribute("lang", "en");
+```
+
+Change the structure with the normal list methods. Set `Parent` on new entries:
+
+```csharp
+var emma = new XmlEntry("book") { Parent = books };
+list.Add(emma);                                          // last child of books
+list.Add(new XmlEntry("title", "Emma") { Parent = emma });
+
+string xml = list.ToXmlString();
+// <books><book id="1" lang="en"><title>Dune &amp; Messiah</title></book><book><title>Emma</title></book></books>
+
+list.RemoveAll(e => e.Name == "title");                  // <books><book id="1" lang="en" /><book /></books>
+```
+
+To **move** an entry with its descendants, set its `Parent`.
+
+These helpers also keep the list itself in document order and free of leftovers:
 
 | Method | Does |
 |---|---|
-| `AppendChild(parentIndex, child)` | Adds `child` as the last child of the entry at `parentIndex`. Returns its index. |
-| `InsertSibling(index, element)` | Inserts `element` just before the entry at `index`, under the same parent. |
-| `RemoveSubtree(index)` | Removes the entry and all its descendants. Returns how many were removed. |
-| `GetChildren(index)` | The direct children of the entry. |
-| `GetSubtree(index)` | The entry and all its descendants. |
-| `Clone()` | A deep copy of the whole list. |
+| `AppendChild(parent, child)` | Adds `child` as the last child, placed after the parent's descendants |
+| `InsertSibling(sibling, entry)` | Inserts `entry` just before `sibling` |
+| `RemoveSubtree(entry)` | Removes the entry **and** its descendants from the list |
+| `GetChildren(entry)`, `GetSubtree(entry)` | The direct children; the entry with all descendants |
+| `Clone()` | A deep copy |
+
+Each helper goes through the whole list. When adding thousands of entries, use `Add`.
+
+If an element has both a `Value` and children, the value is written before the children.
+Use `XmlEntry.Text(…)` to put text anywhere else.
+
+## Typed values
+
+These read and write values in the xml format, whatever the computer's culture is:
 
 ```csharp
-var list = SerializationExtensions.Parse("<books><book id=\"1\"><title>Dune</title></book></books>");
+decimal price = entry.GetValue<decimal>();      // "9.95"
+DateTime? sold = entry.GetValue<DateTime?>();   // null if there is no value
+int id = entry.GetAttribute<int>("id");
 
-int book = list.AppendChild(0, new XmlElement("book").SetAttribute("id", "2"));
-list.AppendChild(book, new XmlElement("title", "Emma"));
-list.AppendChild(book, new XmlElement("year", "1815"));
+entry.SetValue(price * 2);                      // "19.90"
+entry.SetAttribute("inStock", true);            // "true"
+```
 
-list.RemoveSubtree(list.FindIndex(e => e.Name == "book")); // removes the first book and its title
+Supported are the number types, `bool`, `char`, `string`, `Guid`, `DateTime`, `DateTimeOffset`,
+`TimeSpan`, enums, and nullable versions of them. Formats are those of xml: `true` or `1` but not
+`True`, dates as `2024-05-31T10:00:00Z`, and a `TimeSpan` as `PT1H30M`.
 
+A missing value gives `null` for a nullable type or `string`, and otherwise an
+`InvalidOperationException`. Text of the wrong format, also empty text, gives a `FormatException`.
+
+If the xml uses **other formats**, pass the culture it was written in, or your own function:
+
+```csharp
+bool b = entry.GetValue<bool>(CultureInfo.InvariantCulture);           // "True"
+decimal d = entry.GetValue<decimal>(CultureInfo.GetCultureInfo("de")); // "1.234,50"
+DateTime day = entry.GetValue(s => DateTime.ParseExact(s, "dd/MM/yyyy", CultureInfo.InvariantCulture));
+Version v = entry.GetValue(Version.Parse);                             // any type
+
+entry.SetValue(day, "dd/MM/yyyy");                                     // format, and optionally a culture
+```
+
+`GetAttribute` and `SetAttribute` have the same variants. With a culture, text is read by the
+`Parse` methods of .NET. Pass the right one: `1,5` is one and a half in German, but fifteen in
+the invariant culture.
+
+## Writing
+
+```csharp
 string xml = list.ToXmlString();
-// <books> <book id="2"> <title>Emma</title> <year>1815</year> </book> </books>
+XmlDocument doc = list.ToXmlDocument();
+XDocument xdoc = list.ToXDocument();
+list.WriteTo(textWriterOrStream);
+await list.WriteToAsync(textWriterOrStream);
 ```
 
-Indexes change after an insert or removal, so look entries up again (for example
-with `FindIndex`) instead of reusing old indexes. `Path` and `Depth` describe the
-position when the list was made; they are not updated by edits.
+These work on any `IEnumerable<XmlEntry>` and do not change the entries. All of them
+take an optional `XmlStringOptions`:
 
-## Writing the list back to xml
+| Option | Default | Meaning |
+|---|---|---|
+| `EscapeValues` | `true` | Encode `&`, `<`, `>` and `"`. Turn off only if the values already hold encoded text or markup. |
+| `Formatting` | `None` | `None` adds nothing. `Indented` puts each element on its own line. `SpaceBetweenElements` is the 1.x layout. |
+| `Validate` | `true` | Throw `XmlException` if the result is not well-formed. Nothing is written then. Turning it off makes writing faster. |
 
-```csharp
-string xml = list.ToXmlString();          // string
-XmlDocument doc2 = list.ToXmlDocument();  // parsed document
-```
+**Encoding.** Streams get the encoding that the xml declaration names, or UTF-8. Characters
+that the encoding lacks are written as character references in text and attribute values. In
+names, comments and CDATA that is not possible, so there they give an `XmlException`. On .NET
+Core and .NET 5+, encodings such as `windows-1252` must first be made available with
+`Encoding.RegisterProvider(CodePagesEncodingProvider.Instance)`. A `TextWriter` has its own
+encoding: the declaration should match it.
 
-Since 1.1 a list can be written any number of times, also from several threads.
-1.0.4 could write a list only once (it threw "multiple root elements" on the second call).
+**Large documents.** `WriteTo` and `WriteToAsync` stream the xml in small pieces instead of
+building it in memory. With `Validate`, they first check it in a separate pass. Only `Indented`
+still needs the whole text in memory. `WriteToAsync` never writes to the stream synchronously, so
+it works with ASP.NET Core responses. Do not change the entries until its task completes.
 
-How the xml is written:
-
-1. If the list contains the declaration (`Name == "xml"` with a non-blank `Value`),
-   it is written as `<?xml {Value}?>`.
-2. Each element is written as `<Name attr="value" …>`, with attributes in the
-   dictionary's order. An element that was empty is written as `<Name … />`.
-3. After an element's children, its `Value` (if any) and `</Name>` are written.
-4. Each `><` in the result is replaced by `> <`, so there is one space between
-   adjacent tags. This is the "space between xml elements" added in 1.0.4.
-5. The result is parsed with `XmlDocument.LoadXml` to check it is well formed.
-   If it is not, an `XmlException` is thrown and nothing is returned.
-
-Example output:
-
-```xml
-<?xml version="1.0" encoding="utf-8"?> <books> <book id="1" lang="en"> <title>Dune</title> <author>Frank Herbert</author> </book> <book id="2" /> </books>
-```
-
-Formatting differences from the input:
-
-- No line breaks or indentation, unless you use `XmlOutputFormatting.Indented`.
-- `<a></a>` is written as `<a />`.
-- Attributes always use double quotes.
-
-## Options
-
-*(1.1)* The overloads that take options change only what the options say. A new,
-unchanged options object gives exactly the 1.0.4 result.
-
-**Reading** with `XmlListOptions`:
-
-```csharp
-var all = new XmlListOptions
-{
-    IncludeNonElementNodes = true, // comments, CDATA, processing instructions, DOCTYPE
-    IncludeMixedText = true,       // text around child elements, whitespace nodes
-};
-List<XmlElement> list = doc.ToList(all);
-```
-
-**Writing** with `XmlStringOptions`:
-
-```csharp
-var options = new XmlStringOptions
-{
-    EscapeValues = true,                         // & < > " are encoded
-    Formatting = XmlOutputFormatting.Indented,   // or None, or SpaceBetweenElements (default)
-    WriteValueOfEmptyElements = true,            // <b/> with a Value is written as <b>value</b>
-    Validate = true,                             // default: throw XmlException if not well-formed
-};
-string xml = list.ToXmlString(options);
-XmlDocument doc2 = list.ToXmlDocument(options);
-XDocument xdoc = list.ToXDocument(options);
-list.WriteTo(textWriterOrStream, options);
-```
-
-`Indented` output:
-
-```xml
-<?xml version="1.0" encoding="utf-8"?>
-<books>
-  <book id="1" lang="en">
-    <title>Dune</title>
-    <author>Frank Herbert</author>
-  </book>
-  <book id="2" />
-</books>
-```
-
-For the most faithful round trip, read with both list options and write with
-`EscapeValues = true`, `Formatting = None`. The document then comes back with the
-same content. Only the spelling can differ: attributes get double quotes, `<a></a>`
-becomes `<a />`, and character references such as `&#169;` are written as the
-character itself.
-
-For large documents, `WriteTo` with `Validate = false` streams the xml to a file or
-network stream without building one big string.
-
-## Building a list by hand
-
-The `XmlElement` constructor is public, so you can build a list without an
-`XmlDocument`. The easiest way *(1.1)* is to start from a root and use `AppendChild`:
-
-```csharp
-var list = new List<XmlElement>
-{
-    new XmlElement("xml", "version=\"1.0\"", null, "#document", 0, ElementType.Document),
-    new XmlElement("books"),
-};
-list.AppendChild(1, new XmlElement("book", "Dune").SetAttribute("id", "1"));
-list.AppendChild(1, new XmlElement("book"));
-
-string xml = list.ToXmlString();
-// <?xml version="1.0"?> <books> <book id="1">Dune</book> <book /> </books>
-```
-
-With the full constructor, pass the number of **direct child entries** as
-`noOfChildren` and the right `ElementType`:
-
-| `ElementType` | Use for |
-|---|---|
-| `Document` | The xml declaration entry (`Name = "xml"`). |
-| `NotEmpty` | An element with text or children. |
-| `Empty` | An element written as `<name />`. |
-| `Comment`, `CData`, `ProcessingInstruction`, `DocumentType`, `Text` | *(1.1)* Other nodes, see the [API reference](api-reference.md#elementtype). |
-| `Useless` | Not for use: `ToList` uses it internally and removes such entries. |
-
-```csharp
-var list = new List<XmlElement>
-{
-    new XmlElement("xml",   "version=\"1.0\"", null, "#document", 0, ElementType.Document),
-    new XmlElement("books", null,   null, "#document", 2, ElementType.NotEmpty),
-    new XmlElement("book",  "Dune", new Dictionary<string, string> { ["id"] = "1" }, "books", 0, ElementType.NotEmpty),
-    new XmlElement("book",  null,   null, "books", 0, ElementType.Empty),
-};
-```
+What is not kept: attributes always get double quotes, `<a/>` is written as `<a />`, and
+character references such as `&#169;` become the character itself.
 
 ## Recipes
 
-### Update every element with a given name
+**Build a document from nothing**
 
 ```csharp
-foreach (var price in list.Where(e => e.Name == "price"))
-    price.Value = (decimal.Parse(price.Value, CultureInfo.InvariantCulture) * 1.1m)
-        .ToString(CultureInfo.InvariantCulture);
+var root = new XmlEntry("books");
+var list = new List<XmlEntry>
+{
+    XmlEntry.Declaration("version=\"1.0\""),
+    root,
+    new XmlEntry("book", "Dune") { Parent = root },
+};
+// <?xml version="1.0"?><books><book>Dune</book></books>
 ```
 
-### Read values into a dictionary
+**Read settings into a dictionary**
 
 ```csharp
-// Works when the element names are unique. With duplicate names, key by Path instead.
-var settings = doc.ToList()
-    .Where(e => e.Value != null && e.Name != "xml")
-    .ToDictionary(e => e.Path, e => e.Value);
+var settings = list.Where(e => e.Kind == XmlEntryKind.Element && e.Value != null)
+                   .ToDictionary(e => e.Path, e => e.Value);
 ```
 
-### Write user input safely
+**Write without comments**
 
 ```csharp
-list.First(e => e.Name == "company").Value = "Smith & Sons <Ltd>";
-string xml = list.ToXmlString(new XmlStringOptions { EscapeValues = true });
-// <company>Smith &amp; Sons &lt;Ltd&gt;</company>
+string xml = list.Where(e => e.Kind != XmlEntryKind.Comment).ToXmlString();
 ```
 
-### Pretty printing
+**Copy a subtree to another place or list**
 
 ```csharp
-string pretty = list.ToXmlString(new XmlStringOptions { Formatting = XmlOutputFormatting.Indented });
+var copy = list.GetSubtree(book).Clone(); // the copied book has no parent
+copy[0].Parent = otherParent;
+otherList.AddRange(copy);
 ```
-
-### Documents with comments
-
-```csharp
-var list = doc.ToList(new XmlListOptions { IncludeNonElementNodes = true });
-string xml = list.ToXmlString(new XmlStringOptions()); // comments are written back
-```
-
-On 1.0.4, remove them before calling `ToList` instead:
-
-```csharp
-foreach (XmlNode c in doc.SelectNodes("//comment()").Cast<XmlNode>().ToList())
-    c.ParentNode.RemoveChild(c);
-```
-
-### Try out changes on a copy
-
-```csharp
-var draft = list.Clone();
-draft.RemoveSubtree(3);
-if (Accept(draft.ToXmlString())) list = draft;
-```
-
-## Supported xml at a glance
-
-| Input | Default (as 1.0.4) | With 1.1 options |
-|---|---|---|
-| Elements, nested elements, attributes, namespaces | ✅ round trip | ✅ |
-| Xml declaration | ✅ | ✅ |
-| Text with `&`, `<`, `"` (from entities) | ❌ `ToXmlString` throws `XmlException` | ✅ `EscapeValues` |
-| Text ending in `>` | ⚠️ gains a trailing space ([issue 10](known-issues.md#10-output-formatting-and-text-ending-in-)) | ✅ `EscapeValues` or `Formatting = None` |
-| Mixed content `<p>a <b>b</b> c</p>` | ⚠️ text around children is dropped | ✅ `IncludeMixedText` |
-| Comments, CDATA | ⚠️ listed without content; writing throws | ✅ `IncludeNonElementNodes` |
-| Processing instructions inside elements | ⚠️ silently turned into elements | ✅ `IncludeNonElementNodes` |
-| `<!DOCTYPE>` | ⚠️ listed as an element; writing throws | ✅ `IncludeNonElementNodes` |
-| `PreserveWhitespace = true`, `xml:space="preserve"` | ⚠️ `#whitespace` entries; writing throws | ✅ `IncludeMixedText` |
-| Value set on an empty element | ⚠️ dropped | ✅ `WriteValueOfEmptyElements` |
-| Adding / removing elements | ❌ with `List<T>` methods | ✅ structure helpers |
-| Very deep nesting (100,000+ levels) | ✅ since 1.1 (1.0.4 crashed) | ✅ |
-| Writing the same list twice | ✅ since 1.1 (1.0.4 threw) | ✅ |

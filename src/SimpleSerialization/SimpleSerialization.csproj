@@ -2,10 +2,10 @@
 
   <PropertyGroup>
     <!--
-      net45:           the same target as every published 1.0.x package (.NET Framework users).
+      net462:          .NET Framework users. The oldest version Microsoft still supports.
       netstandard2.0:  native asset for .NET Core / .NET 5+ (no NU1701 compatibility warning).
     -->
-    <TargetFrameworks>net45;netstandard2.0</TargetFrameworks>
+    <TargetFrameworks>net462;netstandard2.0</TargetFrameworks>
     <AssemblyName>SimpleDataSerialization</AssemblyName>
     <RootNamespace>SimpleDataSerialization</RootNamespace>
     <LangVersion>latest</LangVersion>
@@ -15,13 +15,13 @@
 
   <!-- Version: the only place to change for a release (publish.yml checks the tag against it). -->
   <PropertyGroup>
-    <Version>1.1.0</Version>
-    <PackageReleaseNotes>Fixes: a list can be written more than once; very deep documents no longer crash ToList; less memory in ToList; ToXmlDocument parses once. New, opt-in: options for escaping, formatting, comments/CDATA and mixed text; editing helpers (AppendChild, InsertSibling, RemoveSubtree, SetAttribute, Clone); XmlNode, XDocument and string input; WriteTo; netstandard2.0 target; XML docs and symbols. Existing calls behave as in 1.0.4. See CHANGELOG.md.</PackageReleaseNotes>
+    <Version>2.0.0</Version>
+    <PackageReleaseNotes>Major version with breaking changes. XmlElement is now XmlEntry; Parent is the parent entry instead of its name, so entries can be added, removed and moved with the normal List methods. Values are escaped, comments/CDATA/mixed text are kept, no spaces are added between tags, and Attributes is never null. New: Load, FindByPath, XPath, typed values and WriteToAsync. Needs .NET Framework 4.6.2 or .NET Standard 2.0. Migration guide: https://github.com/ranefattesingh/SimpleSerialization/blob/main/docs/migrating-to-2.0.md</PackageReleaseNotes>
   </PropertyGroup>
 
   <!--
     Assembly attributes: the 1.0.x ones stay in Properties/AssemblyInfo.cs, including
-    AssemblyVersion 1.0.0.0, which must not change in 1.x (no binding redirects needed).
+    AssemblyVersion 2.0.0.0, which must not change in 2.x (no binding redirects needed).
     Only the file and informational versions are generated from <Version>.
   -->
   <PropertyGroup>
@@ -63,22 +63,22 @@
   </PropertyGroup>
 
   <!--
-    Package validation: `dotnet pack` fails if the public API is not compatible with the
-    published 1.0.4 package. Needs nuget.org to download the baseline.
-    Turn off for an offline pack with -p:EnablePackageValidation=false.
+    Package validation: `dotnet pack` fails if the two targets differ in public API.
+    Once 2.0.0 is on nuget.org, add
+      <PackageValidationBaselineVersion>2.0.0</PackageValidationBaselineVersion>
+    so that it also fails if a later 2.x breaks the 2.0.0 API.
   -->
   <PropertyGroup>
     <EnablePackageValidation>true</EnablePackageValidation>
-    <PackageValidationBaselineVersion>1.0.4</PackageValidationBaselineVersion>
   </PropertyGroup>
 
-  <ItemGroup Condition="'$(TargetFramework)' == 'net45'">
+  <ItemGroup Condition="'$(TargetFramework)' == 'net462'">
     <Reference Include="System.Xml" />
     <Reference Include="System.Xml.Linq" />
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Lets net45 build with the dotnet SDK on Linux/macOS -->
+    <!-- Lets net462 build with the dotnet SDK on Linux/macOS -->
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
   </ItemGroup>
 
